@@ -64,6 +64,20 @@ documents/applications/**
 # Personal job search tracking
 job_search_tracker.csv
 
+# Personal data (never commit these) — per-candidate profiles (multicandidate)
+profiles/*/seen_jobs.json
+profiles/*/job_search_tracker.csv
+profiles/*/nuevas-vacantes.md
+profiles/*/*.log
+profiles/*/scrape-config.json
+profiles/*/cv/main_*.tex
+profiles/*/cv/*.txt
+profiles/*/cover_letters/cover_*.tex
+profiles/*/cover_letters/Cover_*.tex
+# Local copies of the shared cover-letter class/fonts (source of truth: root cover_letters/)
+profiles/*/cover_letters/cover.cls
+profiles/*/cover_letters/OpenFonts/
+
 # Upskill reports (personal output)
 upskill/*.md
 
