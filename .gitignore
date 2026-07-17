@@ -78,6 +78,9 @@ profiles/*/cover_letters/Cover_*.tex
 profiles/*/cover_letters/cover.cls
 profiles/*/cover_letters/OpenFonts/
 
+# Generated reports (personal output from /html-report)
+reports/
+
 # Upskill reports (personal output)
 upskill/*.md
 
@@ -86,3 +89,6 @@ upskill/*.md
 .agents/**/node_modules/
 .agents/**/*.log
 .agents/usage/
+
+# Brainstorm mockups (superpowers visual companion) - never ship
+.superpowers/
