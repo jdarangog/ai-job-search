@@ -8,14 +8,14 @@ framework_version: 1.0.0
 
 Cover letters use a custom LaTeX document class (`cover.cls`) with Lato/Raleway fonts.
 
-**Output file:** `cover_letters/cover_<company>_<role>.tex`
+**Output file:** `COVER_DIR/cover_<company>_<role>.tex` (`COVER_DIR` = `profiles/<slug>/cover_letters/` for the active candidate - see `CLAUDE.md`)
 **Compile with:** XeLaTeX (cover.cls requires fontspec)
-**Font directory:** `cover_letters/OpenFonts/fonts/`
+**Font directory:** `COVER_DIR/OpenFonts/fonts/` — `cover.cls` and `OpenFonts/` must be copied into `COVER_DIR` (from the shared root `cover_letters/`) before compiling, since `cover.cls` hardcodes font paths relative to the compile directory. `/candidate add` provisions this copy automatically for new candidates.
 
 ### Compile command
 
 ```bash
-cd cover_letters && xelatex -interaction=nonstopmode cover_<company>_<role>.tex
+cd COVER_DIR && xelatex -interaction=nonstopmode cover_<company>_<role>.tex
 ```
 
 Expected output: `Output written on cover_<company>_<role>.pdf (1 page, ...)`. Any page count other than 1 is a failure that must be fixed before presenting to the user.

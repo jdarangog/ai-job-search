@@ -12,7 +12,7 @@ Follow these steps **in order**.
 
 `$ARGUMENTS` may contain:
 
-- Nothing → rank all jobs with status `new` in `job_scraper/seen_jobs.json`
+- Nothing → rank all jobs with status `new` in `SEEN` (resolved in Step 1 against the active candidate)
 - A focus area (e.g. `/rank data science`) → rank only jobs whose title or stored fit-notes match the focus
 - `--all` → re-rank every job that has not been applied to, including previously ranked ones (useful after the profile changes)
 - `--top <N>` → shortlist size (default 5)
@@ -21,13 +21,19 @@ Follow these steps **in order**.
 
 ## Step 1: Load State
 
-1. Read `job_scraper/seen_jobs.json`. If the file is missing or has no entries, tell the user to run `/scrape` first and stop.
-2. Read `job_search_tracker.csv`. Build the exclusion set: any company+role already in the tracker is out of scope regardless of flags - it has been applied to or consciously tracked.
-3. Select candidates: entries with status `new` (or all non-applied entries with `--all`), minus the exclusion set, filtered by the focus area if one was given.
-4. If no candidates remain, say so ("Nothing new to rank - run /scrape to find fresh postings") and stop.
-5. Read the scoring framework and profile **once**:
+1. Read `.active_candidate` (default `carlos` if the file is missing) to get the active candidate
+   slug. Resolve paths against it for the rest of this command:
+   - `SEEN` = `profiles/<slug>/seen_jobs.json`
+   - `TRACKER` = `profiles/<slug>/job_search_tracker.csv`
+   - `PROFILE` = `profiles/<slug>/candidate.md`
+   State the active candidate before doing anything else: "Candidato activo: `<slug>`".
+2. Read `SEEN`. If the file is missing or has no entries, tell the user to run `/scrape` first and stop.
+3. Read `TRACKER`. Build the exclusion set: any company+role already in the tracker is out of scope regardless of flags - it has been applied to or consciously tracked.
+4. Select candidates: entries with status `new` (or all non-applied entries with `--all`), minus the exclusion set, filtered by the focus area if one was given.
+5. If no candidates remain, say so ("Nothing new to rank - run /scrape to find fresh postings") and stop.
+6. Read the scoring framework and profile **once**:
    - `.claude/skills/job-application-assistant/04-job-evaluation.md`
-   - `.claude/skills/job-application-assistant/01-candidate-profile.md`
+   - `PROFILE`
 
 State how many jobs will be ranked before proceeding.
 
@@ -52,11 +58,12 @@ Each agent returns a JSON array, one object per job:
   "deadline": "YYYY-MM-DD" | null,
   "strengths": ["1-3 bullets, grounded in the posting text"],
   "gaps": ["1-3 bullets, honest"],
-  "language": "<posting language>"
+  "language": "<posting language>",
+  "resumen": "2-3 frases en español: qué hace la empresa, qué harías en el cargo día a día, y modalidad/contrato/salario si el aviso lo dice"
 }
 ```
 
-Scoring uses the dimension definitions from `04-job-evaluation.md` verbatim. The honesty rule applies to triage too: gaps are stated, never smoothed over, and a posting that is a poor fit gets a low score even if it looks prestigious.
+Scoring uses the dimension definitions from `04-job-evaluation.md` verbatim. The honesty rule applies to triage too: gaps are stated, never smoothed over, and a posting that is a poor fit gets a low score even if it looks prestigious. `resumen` follows the same rule: it is built only from the posting text actually fetched for that job - never from the title alone, never invented. If the posting does not state modality/contract/salary, omit that part rather than guessing.
 
 ---
 
@@ -75,12 +82,12 @@ Sort by overall score (descending), urgency as tiebreaker.
 
 ## Step 4: Update State
 
-Update `job_scraper/seen_jobs.json` in place - these fields are additive to the scraper's schema:
+Update `SEEN` in place - these fields are additive to the scraper's schema:
 
-- Ranked jobs: set `"status": "ranked"` and add `"rank_score": <overall>`, `"rank_verdict": "<band>"`, `"rank_date": "YYYY-MM-DD"`
+- Ranked jobs: set `"status": "ranked"` and add `"rank_score": <overall>`, `"rank_verdict": "<band>"`, `"rank_date": "YYYY-MM-DD"`, and `"resumen": "<from Step 2>"`
 - Dead or past-deadline jobs: set `"status": "expired"`
 
-Do not modify `job_search_tracker.csv` - that file records applications, and `/rank` never applies. Re-running `/rank` is idempotent: already-`ranked` jobs are skipped unless `--all` re-scores them.
+Do not modify `TRACKER` - that file records applications, and `/rank` never applies. Re-running `/rank` is idempotent: already-`ranked` jobs are skipped unless `--all` re-scores them.
 
 ---
 
@@ -98,7 +105,9 @@ Ranked <N> new postings (<X> shortlisted, <Y> below threshold, <Z> expired/vetoe
 | 1 | 78 | Strong Fit | ... | ... | ... | ... | 🔥 |
 
 ### Why these ranked highest
-**1. <Title> at <Company> (78)** - [2-3 strength bullets and the honest gap, from the agent's findings]
+**1. <Title> at <Company> (78)**
+**De qué trata:** <resumen from the job's scoring data>
+[2-3 strength bullets and the honest gap, from the agent's findings]
 [repeat for each shortlisted job]
 
 ### Below threshold
@@ -124,4 +133,5 @@ Rules for the presentation:
 2. **Triage depth only.** No company research, no salary lookups, no reviewer agents - `/rank` exists to be cheap enough to run on every scrape batch.
 3. **Deal-breakers veto scores.** A 90-point job that fails a location deal-breaker is excluded, not ranked first.
 4. **Honest scoring.** Gaps are reported per job; a low-scoring posting is presented as such. The score bands and weights come from `04-job-evaluation.md` - if the user disagrees with a ranking, the fix is updating their profile or the framework, not bending scores.
-5. **State stays consistent.** `seen_jobs.json` fields are only added, never restructured, so `/scrape`'s dedup keeps working; the tracker is read-only for this command.
+5. **State stays consistent.** `SEEN` fields are only added, never restructured, so `/scrape`'s dedup keeps working; `TRACKER` is read-only for this command.
+6. **Everything resolves against the active candidate.** `SEEN`, `TRACKER`, and `PROFILE` all point into `profiles/<slug>/` for whatever slug `.active_candidate` names - never a fixed path.

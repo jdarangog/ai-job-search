@@ -37,9 +37,14 @@ Optional arguments:
 
 ### Step 0: Load State
 
-1. Read `job_scraper/seen_jobs.json` (create if missing - start with `{"seen": {}}`)
-2. Read `job_search_tracker.csv` to extract already-applied companies+roles
-3. Read `search-queries.md` (this directory) for the search strategy
+1. Read `.active_candidate` (default `carlos` if the file is missing) to get the active candidate
+   slug. Resolve for the rest of this skill:
+   - `SEEN` = `profiles/<slug>/seen_jobs.json`
+   - `TRACKER` = `profiles/<slug>/job_search_tracker.csv`
+   State the active candidate before searching: "Candidato activo: `<slug>`".
+2. Read `SEEN` (create if missing - start with `{"seen": {}}`)
+3. Read `TRACKER` to extract already-applied companies+roles
+4. Read `search-queries.md` (this directory) for the search strategy
 
 ### Step 1: Search
 
@@ -95,8 +100,8 @@ command (see its SKILL.md — do not guess flags) to extract **key requirements*
 fields manually.
 
 For every candidate:
-- Skip if the URL or company+title combo already exists in `seen_jobs.json`
-- Skip if the company+role already appears in `job_search_tracker.csv`
+- Skip if the URL or company+title combo already exists in `SEEN`
+- Skip if the company+role already appears in `TRACKER`
 
 ### Step 3: Quick Fit Assessment
 
@@ -108,7 +113,7 @@ For each new job, do a rapid fit check (NOT the full evaluation from `04-job-eva
 
 ### Step 4: Deduplicate & Store
 
-1. Add ALL fetched jobs (new and skipped) to `seen_jobs.json` with structure:
+1. Add ALL fetched jobs (new and skipped) to `SEEN` with structure:
 ```json
 {
   "seen": {
@@ -188,20 +193,21 @@ After presenting, ask:
 
 If the user picks a number, invoke the **job-application-assistant** skill workflow (fit evaluation first, then CV + cover letter if approved).
 
-If the run found many new jobs (roughly 8+), also suggest `/rank` - it batch-scores all new postings against the full fit framework and returns a ranked shortlist, which beats eyeballing a long table. (`/rank` sets the `ranked` and `expired` status values in `seen_jobs.json`; treat both as already-seen for dedup purposes.)
+If the run found many new jobs (roughly 8+), also suggest `/rank` - it batch-scores all new postings against the full fit framework and returns a ranked shortlist, which beats eyeballing a long table. (`/rank` sets the `ranked` and `expired` status values in `SEEN`; treat both as already-seen for dedup purposes.)
 
 ### Step 6: Update Tracker (Optional)
 
-If the user decides to apply to any job, add a row to `job_search_tracker.csv`.
+If the user decides to apply to any job, add a row to `TRACKER`.
 
 ---
 
 ## Important Rules
 
 1. **Never fabricate job postings.** Only present jobs from actual CLI search/detail output or WebSearch/WebFetch results.
-2. **Respect deduplication.** Always check seen_jobs.json AND job_search_tracker.csv before presenting.
+2. **Respect deduplication.** Always check `SEEN` AND `TRACKER` before presenting.
 3. **Focus on configured geographic area.** Skip jobs that require relocation or are clearly outside commute range.
 4. **Only open positions.** Skip postings with expired deadlines or those marked as closed.
 5. **Be efficient with detail fetches.** Don't run `detail` or WebFetch on every search hit — pre-filter by title/snippet, then fetch only promising matches.
 6. **Parallel searches.** Run portal CLI searches in parallel; use WebSearch only for gaps the CLIs don't cover.
-7. **No automated people lookups.** Referral contacts (Step 4.5) are LinkedIn search links only - never fetch or scrape LinkedIn people-search result pages programmatically.
+7. **Everything resolves against the active candidate.** `SEEN` and `TRACKER` point into `profiles/<slug>/` for whatever slug `.active_candidate` names - never a fixed path.
+8. **No automated people lookups.** Referral contacts (Step 4.5) are LinkedIn search links only - never fetch or scrape LinkedIn people-search result pages programmatically.

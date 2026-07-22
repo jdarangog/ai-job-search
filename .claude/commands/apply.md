@@ -14,6 +14,14 @@ Follow these steps **exactly in order**. Do not skip steps.
 
 ## Step 0: Parse Input
 
+- Read `.active_candidate` (default `carlos` if the file is missing) to get the active candidate
+  slug. Resolve paths against it for the rest of this command:
+  - `PROFILE` = `profiles/<slug>/candidate.md`
+  - `BEHAVIORAL` = `profiles/<slug>/behavioral.md`
+  - `CV_DIR` = `profiles/<slug>/cv/`
+  - `COVER_DIR` = `profiles/<slug>/cover_letters/`
+  - `TRACKER` = `profiles/<slug>/job_search_tracker.csv`
+  Print "Candidato activo: `<slug>`" before doing anything else.
 - If `$ARGUMENTS` looks like a URL, use `WebFetch` to retrieve the job posting content.
 - If it is pasted text, use it directly.
 - Extract: **company name**, **role title**, **department** (if mentioned), **location**, and **language** of the posting (Danish or English).
@@ -25,7 +33,7 @@ Follow these steps **exactly in order**. Do not skip steps.
 
 Read the evaluation framework:
 - `.claude/skills/job-application-assistant/04-job-evaluation.md`
-- `.claude/skills/job-application-assistant/01-candidate-profile.md`
+- `PROFILE`
 
 Using the framework from `04-job-evaluation.md`, evaluate the job posting against the candidate's profile. If the salary lookup tool is configured, run:
 
@@ -35,7 +43,9 @@ python salary_lookup.py "<Company Name>" --json
 
 If the posting specifies a city, add `--city "<City>"` to narrow results. Parse the JSON output and include the salary benchmark in the evaluation. If the tool is not configured or returns an error, skip the salary benchmark.
 
-Present the evaluation to the user with:
+Open the evaluation with a short **"De qué trata la vacante"** paragraph (2-3 sentences, in Spanish): what the company does, what the day-to-day of the role would involve, and modality/contract/salary if the posting states it. Build this only from the posting text actually fetched in Step 0 - the same anti-fabrication rule as the rest of the evaluation; omit any part the posting doesn't state rather than guessing.
+
+Then present the evaluation to the user with:
 
 1. **Skills match** - which required/preferred skills match vs. gaps
 2. **Experience match** - how work history maps to the role
@@ -52,7 +62,7 @@ After presenting the evaluation, ask the user:
 
 ## Step 2: DRAFTER - Draft CV + Cover Letter
 
-You already have `01-candidate-profile.md` and `04-job-evaluation.md` in context from Step 1. **Do not re-read them.**
+You already have `PROFILE` and `04-job-evaluation.md` in context from Step 1. **Do not re-read them.**
 
 Read only the reference files you do not yet have:
 - `.claude/skills/job-application-assistant/03-writing-style.md`
@@ -60,20 +70,27 @@ Read only the reference files you do not yet have:
 - `.claude/skills/job-application-assistant/06-cover-letter-templates.md`
 
 Also read the most recent existing CV and cover letter files for concrete structural reference (one of each is enough):
-- Read any existing `cv/main_*.tex` file as a LaTeX template reference
-- Read any existing `cover_letters/cover_*.tex` or `cover_letters/Cover_*.tex` file as a template reference
+- Read any existing `CV_DIR/main_*.tex` file as a LaTeX template reference
+- Read any existing `COVER_DIR/cover_*.tex` or `COVER_DIR/Cover_*.tex` file as a template reference
 
-### CV (`cv/main_<company>.tex`)
+**Before drafting the cover letter**, make sure `COVER_DIR` has its own copy of the shared class file and fonts - `cover.cls` hardcodes font paths relative to the compile directory, so it must be co-located with the candidate's own letters, not just present in the shared root `cover_letters/`. If `COVER_DIR/cover.cls` is missing, copy it in:
+```bash
+cp cover_letters/cover.cls COVER_DIR/
+cp -r cover_letters/OpenFonts COVER_DIR/
+```
+(`/candidate add` already does this when a candidate is created, so this is normally a no-op.)
+
+### CV (`CV_DIR/main_<company>.tex`)
 - Always in **English**
 - Follow the moderncv/banking format from `05-cv-templates.md`
 - Tailor the profile statement and experience bullets to the specific role
 - Reframe skills and achievements to match job requirements
 - Keep to 2 pages
 
-### Cover Letter (`cover_letters/cover_<company>_<role>.tex`)
+### Cover Letter (`COVER_DIR/cover_<company>_<role>.tex`)
 - **Match the language of the job posting** (Danish posting -> Danish cover letter, English posting -> English cover letter)
 - Follow the structure from `06-cover-letter-templates.md`
-- Use the `cover.cls` template
+- Use the `cover.cls` template (the copy now co-located in `COVER_DIR`)
 - Tailor the opening paragraph to the specific role and company
 - Address to a named person if available in the posting, otherwise "Dear Hiring Manager" (or equivalent in posting language)
 - Keep to approximately one page
@@ -87,7 +104,7 @@ Write both files to disk. Keep the exact text of both drafts in working memory �
 
 Use the **Agent tool** to spawn a `general-purpose` reviewer agent. The reviewer gets a fresh context, so pass the drafts **inline in the prompt** below (do not make the reviewer Read them). Scope the reviewer's file reads to content-critique essentials only — the reviewer does not need the LaTeX template files (`05`, `06`) to critique content, since those govern structural/LaTeX concerns the drafter already applied.
 
-Replace `<COMPANY>`, `<ROLE>`, `<INSERT_JOB_POSTING_TEXT_HERE>`, `<INSERT_CV_DRAFT_HERE>`, and `<INSERT_COVER_LETTER_DRAFT_HERE>` with actual values before dispatching.
+Replace `<COMPANY>`, `<ROLE>`, `<CV_DIR>`, `<COVER_DIR>`, `<PROFILE_PATH>`, `<BEHAVIORAL_PATH>`, `<INSERT_JOB_POSTING_TEXT_HERE>`, `<INSERT_CV_DRAFT_HERE>`, and `<INSERT_COVER_LETTER_DRAFT_HERE>` with actual values (including the resolved `CV_DIR`/`COVER_DIR`/`PROFILE`/`BEHAVIORAL` paths from Step 0) before dispatching.
 
 ```
 You are a hiring manager proxy reviewing a job application. Your job is to make the application as targeted and compelling as possible.
@@ -103,8 +120,8 @@ Use WebSearch and WebFetch to research:
 
 ### 2. Read Reference Materials (content-critique only)
 Read these four files — and only these — to ground your critique:
-- `.claude/skills/job-application-assistant/01-candidate-profile.md`
-- `.claude/skills/job-application-assistant/02-behavioral-profile.md` — use this specifically to check whether the cover letter's voice matches the candidate's natural register. A "Collaborator" PI profile, for example, should not be given a combative, solo-hero tone; a "Persuader" profile should not be given over-hedged, apologetic phrasing.
+- `<PROFILE_PATH>` (the active candidate's profile, e.g. `profiles/carlos/candidate.md`)
+- `<BEHAVIORAL_PATH>` (the active candidate's behavioral profile, e.g. `profiles/carlos/behavioral.md`) — use this specifically to check whether the cover letter's voice matches the candidate's natural register. A "Collaborator" PI profile, for example, should not be given a combative, solo-hero tone; a "Persuader" profile should not be given over-hedged, apologetic phrasing.
 - `.claude/skills/job-application-assistant/03-writing-style.md`
 - `.claude/skills/job-application-assistant/04-job-evaluation.md`
 
@@ -113,11 +130,11 @@ Do NOT read `05-cv-templates.md` or `06-cover-letter-templates.md` — those gov
 ### 3. Drafts to Review
 Both drafts are provided inline below. Do NOT use the Read tool on the draft files — use these exact texts.
 
-<CV_DRAFT file="cv/main_<COMPANY>.tex">
+<CV_DRAFT file="<CV_DIR>/main_<COMPANY>.tex">
 <INSERT_CV_DRAFT_HERE>
 </CV_DRAFT>
 
-<COVER_LETTER_DRAFT file="cover_letters/cover_<COMPANY>_<ROLE>.tex">
+<COVER_LETTER_DRAFT file="<COVER_DIR>/cover_<COMPANY>_<ROLE>.tex">
 <INSERT_COVER_LETTER_DRAFT_HERE>
 </COVER_LETTER_DRAFT>
 
@@ -134,7 +151,7 @@ Return your feedback in **two parts**:
 A JSON array of concrete edits the drafter can apply directly without re-reading the files. Each edit is an object:
 ```json
 {
-  "file": "cv/main_<COMPANY>.tex" | "cover_letters/cover_<COMPANY>_<ROLE>.tex",
+  "file": "<CV_DIR>/main_<COMPANY>.tex" | "<COVER_DIR>/cover_<COMPANY>_<ROLE>.tex",
   "old_string": "<exact text currently in the draft>",
   "new_string": "<replacement text>",
   "reason": "<one-line rationale: keyword match / company angle / reframing / style>"
@@ -147,7 +164,7 @@ Prose suggestions grouped by category. Produce each category even if your findin
 - **Missed keywords/requirements** — what to add and roughly where, if it cannot be expressed as a clean string replacement
 - **Company/department-specific angles** — connections between experience and the company's strategic priorities, based on your research
 - **Action-oriented reframing** — identify passive, generic, or low-energy statements and suggest action-oriented rewrites. Use this category especially for structural weakness that doesn't fit a single-sentence swap (e.g., "the whole opening paragraph reads as passive — restructure around your single strongest match to the posting").
-- **Tone and style issues** — check against `03-writing-style.md` AND `02-behavioral-profile.md`. Flag any issues with tone, formality, or voice (cliches, hedging, over-humility, inconsistent register), and specifically flag any mismatch between the letter's voice and the candidate's natural register as described in the behavioral profile.
+- **Tone and style issues** — check against `03-writing-style.md` AND `<BEHAVIORAL_PATH>`. Flag any issues with tone, formality, or voice (cliches, hedging, over-humility, inconsistent register), and specifically flag any mismatch between the letter's voice and the candidate's natural register as described in the behavioral profile.
 
 **CRITICAL RULE:** All suggestions must be grounded in actual profile data. Do NOT suggest fabricating skills, experience, or achievements. If a requirement is a gap, say so honestly and suggest how to frame adjacent experience instead.
 
@@ -182,9 +199,11 @@ After all edits are applied, the two files on disk are the final drafts.
 ### 5a. Compile
 
 ```bash
-cd cv && lualatex -interaction=nonstopmode main_<company>.tex
-cd ../cover_letters && xelatex -interaction=nonstopmode cover_<company>_<role>.tex
+cd CV_DIR && lualatex -interaction=nonstopmode main_<company>.tex
+cd COVER_DIR && xelatex -interaction=nonstopmode cover_<company>_<role>.tex
 ```
+
+(`CV_DIR` and `COVER_DIR` are the paths resolved in Step 0, e.g. `profiles/carlos/cv/` and `profiles/carlos/cover_letters/`.)
 
 - CV uses **lualatex** — pdflatex fails on modern MiKTeX with fontawesome5 font-expansion errors. lualatex handles the same sources cleanly.
 - Cover letter uses **xelatex** — cover.cls requires fontspec.
@@ -195,13 +214,13 @@ If either compile fails, fix the error and re-compile until clean.
 
 Read both PDFs via the Read tool and verify:
 
-**CV (`cv/main_<company>.pdf`):**
+**CV (`CV_DIR/main_<company>.pdf`):**
 - [ ] Exactly 2 pages (not 1, not 3)
 - [ ] No orphaned `\cventry` titles — a job/education title line must never sit alone at the bottom of page 1 with its bullets on page 2. This is the most common failure.
 - [ ] Section headings are not isolated at the top of page 2 with only 1-2 lines below
 - [ ] No awkward whitespace gaps
 
-**Cover letter (`cover_letters/cover_<company>_<role>.pdf`):**
+**Cover letter (`COVER_DIR/cover_<company>_<role>.pdf`):**
 - [ ] Exactly 1 page
 - [ ] Signature block visible, not cut off or pushed to a second page
 - [ ] Bullet list font matches surrounding body text (both should be Raleway-Medium)
@@ -227,7 +246,7 @@ An ATS parser reads the PDF's embedded **text layer**, not the rendered page —
 **1. Extract the text layer:**
 
 ```bash
-cd cv && pdftotext -layout main_<company>.pdf main_<company>.txt
+cd CV_DIR && pdftotext -layout main_<company>.pdf main_<company>.txt
 ```
 
 Read the `.txt` file.
@@ -276,8 +295,8 @@ Summarize 3-5 key decisions made to tailor the application:
 
 ### Files Created
 List the files written:
-- `cv/main_<company>.tex`
-- `cover_letters/cover_<company>_<role>.tex`
+- `CV_DIR/main_<company>.tex`
+- `COVER_DIR/cover_<company>_<role>.tex`
 
 Tell the user: "Both files are ready for your review. Open them to check the final output before compiling."
 
